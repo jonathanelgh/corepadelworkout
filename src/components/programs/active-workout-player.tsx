@@ -245,6 +245,7 @@ export function ActiveWorkoutPlayer({
   );
 
   const len = playbackSteps.length;
+  const firstAfterWarmupIndex = playbackSteps.findIndex((step) => step.sessionPhase !== "warmup");
   const current = len > 0 ? playbackSteps[Math.min(currentIndex, len - 1)] : null;
   const next =
     len > 0 && currentIndex < len - 1 ? playbackSteps[currentIndex + 1] : null;
@@ -515,8 +516,8 @@ export function ActiveWorkoutPlayer({
     if (prepCountdown !== 0) return;
     setPrepCountdown(null);
     setIsRunning(true);
-    beginWorkForCurrent(0);
-  }, [prepCountdown, beginWorkForCurrent]);
+    beginWorkForCurrent(currentIndex);
+  }, [prepCountdown, beginWorkForCurrent, currentIndex]);
 
   useEffect(() => {
     if (phase === "setRest" || phase === "rest") {
@@ -621,6 +622,34 @@ export function ActiveWorkoutPlayer({
     return formatExerciseMeta(ex);
   }
 
+  function skipWarmup() {
+    if (firstAfterWarmupIndex <= 0) return;
+    prepareWorkoutAudio();
+    prepCuePlayedRef.current = false;
+    restCuePlayedRef.current = false;
+    workCuePlayedRef.current = false;
+    setCurrentIndex(firstAfterWarmupIndex);
+    setResumeEntry(false);
+    setWorkoutStarted(true);
+    setPhase("work");
+    persistResumeStep(firstAfterWarmupIndex);
+    if (!startLogged) {
+      setStartLogged(true);
+      void logProgramSessionStart({ programId, programSlug, sessionId });
+    }
+    if (!workoutStarted) {
+      setAwaitingTimedStart(false);
+      setPrepCountdown(FIRST_EXERCISE_PREP_SECONDS);
+      setSecondsLeft(null);
+      setIsRunning(false);
+      const step = playbackSteps[firstAfterWarmupIndex];
+      if (step) setCurrentSet(isBilateralPlaybackStep(step) ? step.playbackSet : 1);
+      return;
+    }
+    setPrepCountdown(null);
+    beginWorkForCurrent(firstAfterWarmupIndex);
+  }
+
   function startWorkout() {
     if (len === 0) return;
     prepareWorkoutAudio();
@@ -682,6 +711,10 @@ export function ActiveWorkoutPlayer({
     }
     finishWorkPhase();
   }
+
+  const canSkipWarmup =
+    firstAfterWarmupIndex > 0 &&
+    (!workoutStarted || current?.sessionPhase === "warmup");
 
   const displayExercise =
     inExerciseRest && next
@@ -871,6 +904,15 @@ export function ActiveWorkoutPlayer({
                 <Play className="h-4 w-4 fill-current" />
                 {!firstStep?.video_url || videoReady ? "Start workout" : "Loading video…"}
               </button>
+              {canSkipWarmup ? (
+                <button
+                  type="button"
+                  onClick={skipWarmup}
+                  className="mt-2 flex w-full items-center justify-center rounded-xl border border-white/20 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                >
+                  Skip warm-up
+                </button>
+              ) : null}
             </div>
           </nav>
         </div>
@@ -1095,6 +1137,15 @@ export function ActiveWorkoutPlayer({
 
           {!inPrep && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 pb-[max(16px,env(safe-area-inset-bottom))] pt-16 bg-linear-to-t from-black/50 via-black/20 to-transparent flex flex-col items-center gap-3">
+              {canSkipWarmup ? (
+                <button
+                  type="button"
+                  onClick={skipWarmup}
+                  className="pointer-events-auto rounded-full border border-white/25 bg-black/55 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md"
+                >
+                  Skip warm-up
+                </button>
+              ) : null}
               {/* Timer & Meta Text */}
               {phase === "work" && currentIsTimed && secondsLeft != null && (
                 <div className="px-6 text-center">
@@ -1194,6 +1245,15 @@ export function ActiveWorkoutPlayer({
 
           {inPrep && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 pb-[max(16px,env(safe-area-inset-bottom))] pt-16 bg-linear-to-t from-black/50 via-black/20 to-transparent flex flex-col items-center gap-3">
+              {canSkipWarmup ? (
+                <button
+                  type="button"
+                  onClick={skipWarmup}
+                  className="pointer-events-auto rounded-full border border-white/25 bg-black/55 px-4 py-2 text-sm font-semibold text-white backdrop-blur-md"
+                >
+                  Skip warm-up
+                </button>
+              ) : null}
               <div className="px-6 text-center">
                 <p className="font-mono text-6xl font-bold tabular-nums tracking-tighter text-white drop-shadow-lg leading-none">{prepCountdown}</p>
                 {current && (

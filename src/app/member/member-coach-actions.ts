@@ -18,6 +18,8 @@ import {
   type ProgramCatalogRow,
 } from "@/lib/programs/programs-catalog";
 import { formatExerciseCatalogForPrompt, loadProgramAiContext } from "@/lib/programs/exercise-catalog";
+import { applyWarmupsToProgram } from "@/lib/warmups/apply";
+import { formatWarmupLibraryForPrompt, loadWorkoutWarmups } from "@/lib/warmups/load";
 import type { SwapExerciseOption } from "@/lib/programs/swap-exercises";
 import { filterCatalogByTrainingLevel } from "@/lib/programs/exercise-level-eligibility";
 import {
@@ -241,14 +243,18 @@ export async function sendMemberCoachMessage(input: {
 
     const userContextBlock =
       buildMemberAiAthleteContext(profileContext) + memberTrainingContextBlock(trainingContext);
-    const enforcementOptions = resolveSessionEnforcementOptions({
-      locationSlug:
-        consultation.locationSlug && isValidLocationSlug(consultation.locationSlug)
-          ? consultation.locationSlug
-          : undefined,
-      athleteContext: userContextBlock,
-      goal: [consultation.goal, userMessage].filter(Boolean).join("\n"),
-    });
+    const warmups = await loadWorkoutWarmups(auth.supabase, { activeOnly: true });
+    const enforcementOptions = {
+      ...resolveSessionEnforcementOptions({
+        locationSlug:
+          consultation.locationSlug && isValidLocationSlug(consultation.locationSlug)
+            ? consultation.locationSlug
+            : undefined,
+        athleteContext: userContextBlock,
+        goal: [consultation.goal, userMessage].filter(Boolean).join("\n"),
+      }),
+      warmups,
+    };
     const levelCap = enforcementOptions.trainingLevel ?? "beginner";
 
     const generationExercises = filterCatalogByTrainingLevel(
@@ -262,7 +268,9 @@ export async function sendMemberCoachMessage(input: {
     const bothSidesByExerciseId = new Map(
       generationExercises.map((e) => [e.id, e.bothSides])
     );
-    const exerciseCatalog = formatExerciseCatalogForPrompt(generationExercises);
+    const exerciseCatalog = [formatExerciseCatalogForPrompt(generationExercises), formatWarmupLibraryForPrompt(warmups)]
+      .filter(Boolean)
+      .join("\n\n");
 
     const fullHistory: ChatHistoryMessage[] = [
       ...input.history,
@@ -408,9 +416,10 @@ export async function sendMemberCoachMessage(input: {
     }
 
     if (result.name === "generate_program") {
+      const withWarmups = applyWarmupsToProgram(result.args, generationExercises, warmups);
       return {
         type: "program_proposal",
-        proposal: result.args,
+        proposal: withWarmups.proposal,
         locationSlug: consultation.locationSlug,
       };
     }

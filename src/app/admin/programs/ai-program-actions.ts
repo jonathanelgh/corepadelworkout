@@ -4,6 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { getIsAdmin } from "@/utils/supabase/is-admin";
 import { loadAiPrompt } from "@/lib/programs/ai-prompts";
 import { loadProgramAiContext } from "@/lib/programs/exercise-catalog";
+import { loadWorkoutWarmups } from "@/lib/warmups/load";
 import {
   buildAdminAiAthleteContext,
   isOnboardingLevel,
@@ -68,9 +69,11 @@ export async function generateAiProgram(input: AiProgramGenerateRequest): Promis
       athleteContext: userContextBlock,
       goal: input.brief?.trim() || undefined,
     });
+    const warmups = await loadWorkoutWarmups(auth.supabase, { activeOnly: true });
     const geminiDraft = await generateProgramWithGemini(ctx, input, {
       promptTemplate,
       userContextBlock,
+      warmups,
     });
     const levelCatalog = filterCatalogByTrainingLevel(
       ctx.exercises.filter((e) => e.status === "published"),
@@ -85,7 +88,7 @@ export async function generateAiProgram(input: AiProgramGenerateRequest): Promis
     const { draft: structuredDraft, warnings: structureWarnings } = ensureGeminiDraftStructure(
       rotationDraft,
       levelCatalog,
-      enforcementOptions
+      { ...enforcementOptions, warmups }
     );
     const catalogIds = new Set(levelCatalog.map((e) => e.id));
     const { draft, warnings } = mapGeminiDraftToForm(structuredDraft, ctx, catalogIds, {

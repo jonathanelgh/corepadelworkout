@@ -48,6 +48,8 @@ export type WorkoutProposal = {
   title: string;
   description: string;
   exercises: WorkoutProposalExercise[];
+  /** Library warm-up chosen for this session. */
+  warmup_id?: string;
   /** Optional coach explanation of structure / split choices (admin debug). */
   design_rationale?: string;
 };
@@ -56,6 +58,7 @@ export type ProgramProposalSession = {
   name: string;
   description?: string;
   duration_minutes?: number;
+  warmup_id?: string;
   exercises: WorkoutProposalExercise[];
 };
 
@@ -185,6 +188,10 @@ const TOOLS: FunctionDeclaration[] = [
             properties: {
               name: { type: SchemaType.STRING, description: "e.g. Week 1 — Day 1: Bilateral lower + push/pull" },
               description: { type: SchemaType.STRING },
+              warmup_id: {
+                type: SchemaType.STRING,
+                description: "UUID of the warm-up library entry that best matches this session. Copy it exactly.",
+              },
               duration_minutes: { type: SchemaType.NUMBER },
               exercises: {
           type: SchemaType.ARRAY,
@@ -280,6 +287,10 @@ const TOOLS: FunctionDeclaration[] = [
         design_rationale: {
           type: SchemaType.STRING,
           description: AI_DESIGN_RATIONALE_FIELD_DESCRIPTION,
+        },
+        warmup_id: {
+          type: SchemaType.STRING,
+          description: "UUID of the warm-up library entry that best matches this workout. Copy it exactly.",
         },
         exercises: {
           type: SchemaType.ARRAY,
@@ -448,7 +459,14 @@ export function parseWorkoutProposal(
   if (exercises.length === 0) return null;
   const design_rationale =
     typeof args.design_rationale === "string" ? args.design_rationale.trim() || undefined : undefined;
-  return { title, description, exercises, design_rationale };
+  const warmup_id = parseWarmupId(args.warmup_id);
+  return { title, description, exercises, design_rationale, ...(warmup_id ? { warmup_id } : {}) };
+}
+
+function parseWarmupId(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const id = value.trim();
+  return /^[0-9a-f-]{36}$/i.test(id) ? id : undefined;
 }
 
 export function parseProgramProposal(
@@ -473,9 +491,11 @@ export function parseProgramProposal(
       const exercises = parseExerciseList(row.exercises, catalogById, bothSidesByExerciseId);
       if (exercises.length === 0) continue;
 
+      const warmup_id = parseWarmupId(row.warmup_id);
       sessions.push({
         name,
         description: typeof row.description === "string" ? row.description.trim() : undefined,
+        ...(warmup_id ? { warmup_id } : {}),
         duration_minutes:
           typeof row.duration_minutes === "number" && Number.isFinite(row.duration_minutes)
             ? Math.ceil(row.duration_minutes)

@@ -153,6 +153,10 @@ const OPENAI_TOOLS: FunctionTool[] = [
                 },
                 description: { type: "string" },
                 duration_minutes: { type: "number" },
+                warmup_id: {
+                  type: "string",
+                  description: "UUID of the warm-up library entry that best matches this session. Copy it exactly.",
+                },
                 exercises: {
                   type: "array",
                   items: {
@@ -195,6 +199,10 @@ const OPENAI_TOOLS: FunctionTool[] = [
           design_rationale: {
             type: "string",
             description: AI_DESIGN_RATIONALE_FIELD_DESCRIPTION,
+          },
+          warmup_id: {
+            type: "string",
+            description: "UUID of the warm-up library entry that best matches this workout. Copy it exactly.",
           },
           exercises: {
             type: "array",

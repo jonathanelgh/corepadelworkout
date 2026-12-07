@@ -31,6 +31,10 @@ Rules for fields:
 - **both_sides is catalog-only**: ONLY when the catalog line includes the \`both_sides\` tag may you treat the exercise as bilateral (\`reps\` = per side; timed \`duration_seconds\` = **total** for both sides, app splits evenly). For both_sides timed work, set \`rest_between_sides_seconds\` > 0.
 - Match exercise difficulty to athlete level. The catalog you receive is already filtered — do not use exercise IDs outside it.
 
+### Warm-up library
+- When a warm-up library is included, set \`warmup_id\` to the library warm-up whose labels (location, level, movement, body region, category, gear) best match the session.
+- Do not also build a custom warm-up exercise list when \`warmup_id\` is set. The app inserts that warm-up.
+
 ### Session shape
 - Every exercise must have a \`phase\`.
 - You decide how many warmup / main / cooldown exercises fit the goal and duration.

@@ -92,6 +92,10 @@ const LOCATION_OPTIONS: { slug: LocationSlug; label: string; hint: string }[] = 
 
 const GOAL_PRESETS: { label: string; text: string; kind?: BuildKind }[] = [
   {
+    label: "Power",
+    text: "More power for smashes, serves, and explosive court movements.",
+  },
+  {
     label: "Explosive power",
     text: "More explosive power for smashes and a quicker first step.",
   },

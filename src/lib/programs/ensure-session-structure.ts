@@ -18,6 +18,8 @@ import {
 import { exerciseNeedsRpeGuidance } from "@/lib/programs/ai-rpe-guidance";
 import { coerceRpeField, defaultRpeForEffort, extractRpeValue } from "@/lib/programs/rpe";
 import { ensureSessionDurationFit } from "@/lib/programs/ensure-session-duration";
+import { applyLibraryWarmup } from "@/lib/warmups/apply";
+import type { WorkoutWarmupTemplate } from "@/lib/warmups/types";
 
 const PHASE_ORDER: Record<SessionPhase, number> = {
   warmup: 0,
@@ -32,6 +34,8 @@ export type SessionStructureOptions = {
   programContext?: ProgramRulesContext;
   /** Consultation target session length — used to expand under-filled sessions. */
   targetMinutes?: number | null;
+  warmups?: WorkoutWarmupTemplate[];
+  warmupId?: string | null;
 };
 
 function enrichProgramContext(
@@ -264,6 +268,16 @@ export function ensureSessionExerciseStructure(
 ): { exercises: WorkoutProposalExercise[]; warnings: string[] } {
   const warnings: string[] = [];
   const sessionLabel = options?.sessionLabel?.trim();
+  if (options?.warmups?.length) {
+    const applied = applyLibraryWarmup(exercises, catalog, options.warmups, {
+      warmupId: options.warmupId,
+      locationSlug: options.locationSlug,
+    });
+    if (applied.warning) {
+      warnings.push(sessionLabel ? `${sessionLabel}: ${applied.warning}` : applied.warning);
+    }
+    exercises = applied.exercises;
+  }
   // Only filter by level when explicitly set. Defaulting to "beginner" wiped
   // intermediate/advanced exercises on save and produced empty workouts.
   const level = options?.trainingLevel ?? null;
@@ -322,6 +336,7 @@ export function ensureWorkoutProposalStructure(
 ): { proposal: WorkoutProposal; warnings: string[] } {
   const { exercises, warnings } = ensureSessionExerciseStructure(proposal.exercises, catalog, {
     ...options,
+    warmupId: proposal.warmup_id,
     programContext: {
       ...options?.programContext,
       title: proposal.title,
@@ -354,6 +369,8 @@ export function ensureProgramProposalStructure(
       trainingLevel: options?.trainingLevel,
       programContext: options?.programContext,
       targetMinutes,
+      warmups: options?.warmups,
+      warmupId: session.warmup_id,
     });
     warnings.push(...result.warnings);
     return { ...session, exercises: result.exercises };
@@ -408,6 +425,7 @@ export function ensureGeminiDraftStructure(
         sessionLabel: session.name,
         trainingLevel: options?.trainingLevel,
         programContext: dayContext,
+        warmups: options?.warmups,
       });
       warnings.push(...result.warnings);
       for (const ex of result.exercises) {

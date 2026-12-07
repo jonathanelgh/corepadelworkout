@@ -1,4 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { formatWarmupLibraryForPrompt } from "@/lib/warmups/load";
+import type { WorkoutWarmupTemplate } from "@/lib/warmups/types";
 import {
   formatExerciseCatalogForPrompt,
   formatProgramMetaForPrompt,
@@ -231,7 +233,7 @@ function catalogForLocations(
 export async function generateProgramWithGemini(
   ctx: ProgramAiContext,
   input: AiProgramGenerateRequest,
-  options: { promptTemplate: string; userContextBlock?: string }
+  options: { promptTemplate: string; userContextBlock?: string; warmups?: WorkoutWarmupTemplate[] }
 ): Promise<GeminiProgramDraft> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -306,7 +308,9 @@ export async function generateProgramWithGemini(
   const difficulty_hint_block = difficulty_hint ? `\n${difficulty_hint}\n` : "";
 
   const metaBlock = formatProgramMetaForPrompt(ctx);
-  const catalogBlock = formatExerciseCatalogForPrompt(relevantExercises);
+  const catalogBlock = [formatExerciseCatalogForPrompt(relevantExercises), formatWarmupLibraryForPrompt(options.warmups ?? [])]
+    .filter(Boolean)
+    .join("\n\n");
   const locationList = selectedLocations.map((l) => `${l.name} (${l.slug})`).join(", ");
 
   const prompt = appendHardAiConstraints(

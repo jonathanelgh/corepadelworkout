@@ -23,6 +23,7 @@ import {
   type ProgramCatalogRow,
 } from "@/lib/programs/programs-catalog";
 import { formatExerciseCatalogForPrompt, loadProgramAiContext, type ExerciseCatalogEntry } from "@/lib/programs/exercise-catalog";
+import { formatWarmupLibraryForPrompt, loadWorkoutWarmups } from "@/lib/warmups/load";
 import { filterCatalogByTrainingLevel } from "@/lib/programs/exercise-level-eligibility";
 import { parseTrainingLevelFromBrief } from "@/lib/programs/program-prescription-rules";
 import {
@@ -261,15 +262,19 @@ export async function sendAiCoachMessage(input: {
     );
     const adminTrainingLevel = dropdownLevel ?? chatLevel;
     const userContextBlock = buildAdminAiAthleteContext(profileContext, adminTrainingLevel);
-    const enforcementOptions = resolveSessionEnforcementOptions({
-      locationSlug:
-        consultation.locationSlug && isValidLocationSlug(consultation.locationSlug)
-          ? consultation.locationSlug
-          : undefined,
-      trainingLevel: adminTrainingLevel,
-      athleteContext: userContextBlock,
-      goal: consultation.goal,
-    });
+    const warmups = await loadWorkoutWarmups(auth.supabase, { activeOnly: true });
+    const enforcementOptions = {
+      ...resolveSessionEnforcementOptions({
+        locationSlug:
+          consultation.locationSlug && isValidLocationSlug(consultation.locationSlug)
+            ? consultation.locationSlug
+            : undefined,
+        trainingLevel: adminTrainingLevel,
+        athleteContext: userContextBlock,
+        goal: consultation.goal,
+      }),
+      warmups,
+    };
     const levelCap = enforcementOptions.trainingLevel ?? "beginner";
 
     const generationExercises = filterCatalogByTrainingLevel(
@@ -290,7 +295,9 @@ export async function sendAiCoachMessage(input: {
     const exerciseCatalogById = new Map(
       generationExercises.map((e) => [e.id, e])
     );
-    const exerciseCatalog = formatExerciseCatalogForPrompt(generationExercises);
+    const exerciseCatalog = [formatExerciseCatalogForPrompt(generationExercises), formatWarmupLibraryForPrompt(warmups)]
+      .filter(Boolean)
+      .join("\n\n");
 
     const fullHistory: ChatHistoryMessage[] = [
       ...input.history,

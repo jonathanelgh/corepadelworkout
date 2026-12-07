@@ -15,6 +15,7 @@ import {
   Loader2,
   Play,
   Repeat,
+  Rocket,
   Search,
   Shuffle,
   Sparkles,
@@ -81,13 +82,14 @@ type MovementBlocks = {
 };
 
 const GOALS: {
-  id: "stamina" | "strength" | "speed" | "flexibility" | "coordination" | "overall";
+  id: "stamina" | "strength" | "power" | "speed" | "flexibility" | "coordination" | "overall";
   title: string;
   subtitle: string;
   icon: LucideIcon;
 }[] = [
   { id: "stamina", title: "Stamina", subtitle: "Having trouble playing long?", icon: Flame },
   { id: "strength", title: "Strength", subtitle: "Trouble keeping low?", icon: Dumbbell },
+  { id: "power", title: "Power", subtitle: "Not enough on the smash?", icon: Rocket },
   { id: "speed", title: "Speed", subtitle: "Too late at the net?", icon: Zap },
   { id: "flexibility", title: "Flexibility", subtitle: "Trouble with overheads?", icon: UnfoldVertical },
   { id: "coordination", title: "Coordination", subtitle: "Trouble off the glass?", icon: Shuffle },
