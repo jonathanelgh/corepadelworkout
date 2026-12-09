@@ -1,8 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MultiSelectOption } from "@/components/admin/multi-select-search-chips";
+import { parseExerciseProgramPrescriptionMode } from "@/lib/exercises/program-prescription-mode";
+import type { WarmupExerciseOption } from "@/lib/warmups/types";
 
 export async function loadWarmupFormOptions(supabase: SupabaseClient): Promise<{
-  exercises: MultiSelectOption[];
+  exercises: WarmupExerciseOption[];
   locations: MultiSelectOption[];
   equipment: MultiSelectOption[];
   categoryTypes: MultiSelectOption[];
@@ -13,7 +15,11 @@ export async function loadWarmupFormOptions(supabase: SupabaseClient): Promise<{
 }> {
   const [exercises, locations, equipment, categoryTypes, movementPatterns, bodyRegions, bodyParts, levels] =
     await Promise.all([
-      supabase.from("exercises").select("id, title").eq("status", "published").order("title", { ascending: true }),
+      supabase
+        .from("exercises")
+        .select("id, title, both_sides, program_prescription_mode")
+        .eq("status", "published")
+        .order("title", { ascending: true }),
       supabase.from("locations").select("id, name").order("sort_order", { ascending: true }),
       supabase.from("equipment").select("id, title").order("title", { ascending: true }),
       supabase.from("exercise_category_types").select("id, name").order("name", { ascending: true }),
@@ -27,7 +33,12 @@ export async function loadWarmupFormOptions(supabase: SupabaseClient): Promise<{
     (rows ?? []).map((row) => ({ id: row.id, label: (labelKey === "title" ? row.title : row.name) ?? row.id }));
 
   return {
-    exercises: options(exercises.data, "title"),
+    exercises: (exercises.data ?? []).map((row) => ({
+      id: row.id,
+      label: row.title ?? row.id,
+      bothSides: Boolean(row.both_sides),
+      programPrescriptionMode: parseExerciseProgramPrescriptionMode(row.program_prescription_mode),
+    })),
     locations: options(locations.data, "name"),
     equipment: options(equipment.data, "title"),
     categoryTypes: options(categoryTypes.data, "name"),

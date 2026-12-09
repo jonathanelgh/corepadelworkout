@@ -108,15 +108,19 @@ export function defaultCooldownExerciseFields(): Pick<
   };
 }
 
-/** Force 60s timed warm-up prescription; strip sets/reps from warm-up moves. */
+/** Backfill a 60s warm-up only when the exercise has no time and no sets or reps. */
 export function normalizeWarmupPrescription<T extends WorkoutProposalExercise>(ex: T): T {
   if (ex.phase !== "warmup") return ex;
+  const hasDuration =
+    (ex.duration_seconds != null && Number(ex.duration_seconds) > 0) ||
+    (ex.duration_minutes != null && Number(ex.duration_minutes) > 0);
+  const hasSetsOrReps =
+    (ex.sets != null && Number(ex.sets) > 0) || (ex.reps != null && Number(ex.reps) > 0);
   return {
     ...ex,
-    // Do not overwrite AI-provided warm-up timing/prescription.
-    // Only backfill if the model omitted timing fields entirely.
-    duration_seconds:
-      ex.duration_seconds != null && Number(ex.duration_seconds) > 0
+    duration_seconds: hasDuration
+      ? ex.duration_seconds
+      : hasSetsOrReps
         ? ex.duration_seconds
         : WARMUP_DURATION_SECONDS,
     rest_after_seconds:

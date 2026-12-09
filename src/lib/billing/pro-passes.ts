@@ -17,14 +17,14 @@ type OfferRow = {
   created_at: string;
 };
 
-export function generateProPassCode(): string {
+export function generateProPassCode(months: number): string {
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
   let body = "";
   for (const byte of bytes) {
     body += CODE_ALPHABET[byte % CODE_ALPHABET.length];
   }
-  return `P12-${body}`;
+  return `P${months}-${body}`;
 }
 
 export async function renderProPassQrPng(code: string): Promise<Buffer> {

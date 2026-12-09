@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { getIsAdmin } from "@/utils/supabase/is-admin";
+import type { WarmupExercisePrescription } from "@/lib/warmups/types";
 
 const PATH = "/admin/warmups";
 
@@ -40,12 +41,79 @@ async function replaceLinks(
   if (error) throw new Error(error.message);
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function optionalCount(value: unknown, max: number): number | null {
+  if (value == null || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > max) return null;
+  return n;
+}
+
+function parseExercises(formData: FormData): { error?: string; exercises: WarmupExercisePrescription[] } {
+  const raw = String(formData.get("exercises_json") ?? "");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { error: "Choose at least one exercise.", exercises: [] };
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    return { error: "Choose at least one exercise.", exercises: [] };
+  }
+  const exercises: WarmupExercisePrescription[] = [];
+  const seen = new Set<string>();
+  for (const item of parsed) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const exerciseId = typeof row.exerciseId === "string" ? row.exerciseId.trim() : "";
+    if (!UUID_PATTERN.test(exerciseId) || seen.has(exerciseId)) continue;
+    seen.add(exerciseId);
+    exercises.push({
+      exerciseId,
+      durationSeconds: optionalCount(row.durationSeconds, 86400),
+      durationMinutes: optionalCount(row.durationMinutes, 1440),
+      sets: optionalCount(row.sets, 99),
+      reps: optionalCount(row.reps, 999),
+      restBetweenSetsSeconds: optionalCount(row.restBetweenSetsSeconds, 86400),
+      restBetweenSidesSeconds: optionalCount(row.restBetweenSidesSeconds, 86400),
+      restAfterSeconds: optionalCount(row.restAfterSeconds, 86400),
+    });
+  }
+  if (exercises.length === 0) return { error: "Choose at least one exercise.", exercises: [] };
+  return { exercises };
+}
+
+async function saveExercises(
+  supabase: SupabaseClient,
+  warmupId: string,
+  exercises: WarmupExercisePrescription[]
+) {
+  const { error: deleteError } = await supabase.from("workout_warmup_exercises").delete().eq("warmup_id", warmupId);
+  if (deleteError) throw new Error(deleteError.message);
+  const rows = exercises.map((exercise, sort_order) => ({
+    warmup_id: warmupId,
+    exercise_id: exercise.exerciseId,
+    sort_order,
+    duration_seconds: exercise.durationSeconds,
+    duration_minutes: exercise.durationMinutes,
+    sets: exercise.sets,
+    reps: exercise.reps,
+    rest_between_sets_seconds: exercise.restBetweenSetsSeconds,
+    rest_between_sides_seconds: exercise.restBetweenSidesSeconds,
+    rest_after_seconds: exercise.restAfterSeconds,
+  }));
+  const { error } = await supabase.from("workout_warmup_exercises").insert(rows);
+  if (error) throw new Error(error.message);
+}
+
 async function saveLinks(
   supabase: SupabaseClient,
   warmupId: string,
-  formData: FormData
+  formData: FormData,
+  exercises: WarmupExercisePrescription[]
 ) {
-  await replaceLinks(supabase, "workout_warmup_exercises", warmupId, "exercise_id", parseUuidList(formData, "exercise_ids"));
+  await saveExercises(supabase, warmupId, exercises);
   await replaceLinks(supabase, "workout_warmup_locations", warmupId, "location_id", parseUuidList(formData, "location_ids"));
   await replaceLinks(supabase, "workout_warmup_equipment", warmupId, "equipment_id", parseUuidList(formData, "equipment_ids"));
   await replaceLinks(
@@ -78,14 +146,20 @@ async function saveLinks(
   );
 }
 
-function readWarmupFields(formData: FormData): { error?: string; title?: string; levelId: string | null; active: boolean; exerciseIds: string[] } {
+function readWarmupFields(formData: FormData): {
+  error?: string;
+  title?: string;
+  levelId: string | null;
+  active: boolean;
+  exercises: WarmupExercisePrescription[];
+} {
   const title = String(formData.get("title") ?? "").trim();
   const levelId = String(formData.get("exercise_level_id") ?? "").trim() || null;
   const active = formData.get("active") === "on";
-  const exerciseIds = parseUuidList(formData, "exercise_ids");
-  if (!title) return { error: "Enter a title.", levelId, active, exerciseIds };
-  if (exerciseIds.length === 0) return { error: "Choose at least one exercise.", levelId, active, exerciseIds };
-  return { title, levelId, active, exerciseIds };
+  const parsed = parseExercises(formData);
+  if (!title) return { error: "Enter a title.", levelId, active, exercises: parsed.exercises };
+  if (parsed.error) return { error: parsed.error, levelId, active, exercises: [] };
+  return { title, levelId, active, exercises: parsed.exercises };
 }
 
 export async function createWarmup(formData: FormData): Promise<{ error: string } | { ok: true }> {
@@ -106,7 +180,7 @@ export async function createWarmup(formData: FormData): Promise<{ error: string 
   if (error || !data) return { error: error?.message ?? "Could not save the warm-up." };
 
   try {
-    await saveLinks(supabase, data.id, formData);
+    await saveLinks(supabase, data.id, formData, fields.exercises);
   } catch (error) {
     await supabase.from("workout_warmups").delete().eq("id", data.id);
     return { error: error instanceof Error ? error.message : "Could not save the warm-up." };
@@ -136,7 +210,7 @@ export async function updateWarmup(formData: FormData): Promise<{ error: string 
   if (error) return { error: error.message };
 
   try {
-    await saveLinks(supabase, id, formData);
+    await saveLinks(supabase, id, formData, fields.exercises);
   } catch (linkError) {
     return { error: linkError instanceof Error ? linkError.message : "Could not save the warm-up." };
   }

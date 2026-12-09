@@ -212,7 +212,7 @@ function SignUpForm() {
                 <div className="mb-4 rounded-xl border border-[#ccff00]/50 bg-[#ccff00]/20 px-4 py-3 text-sm text-zinc-800">
                   Invite perk:{" "}
                   <strong className="font-semibold">
-                    {offerMonths ?? "…"} months of Pro
+                    {offerMonths === 1 ? "1 month" : `${offerMonths ?? "…"} months`} of Pro
                   </strong>{" "}
                   included free when you create your account.
                 </div>

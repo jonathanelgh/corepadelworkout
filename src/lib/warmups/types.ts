@@ -1,3 +1,23 @@
+import type { ExerciseProgramPrescriptionMode } from "@/lib/exercises/program-prescription-mode";
+
+export type WarmupExerciseOption = {
+  id: string;
+  label: string;
+  bothSides: boolean;
+  programPrescriptionMode: ExerciseProgramPrescriptionMode;
+};
+
+export type WarmupExercisePrescription = {
+  exerciseId: string;
+  durationSeconds: number | null;
+  durationMinutes: number | null;
+  sets: number | null;
+  reps: number | null;
+  restBetweenSetsSeconds: number | null;
+  restBetweenSidesSeconds: number | null;
+  restAfterSeconds: number | null;
+};
+
 export type WorkoutWarmupTemplate = {
   id: string;
   title: string;
@@ -12,6 +32,7 @@ export type WorkoutWarmupTemplate = {
   bodyRegions: string[];
   bodyParts: string[];
   exerciseIds: string[];
+  exercises: WarmupExercisePrescription[];
 };
 
 export type WarmupFormValues = {
@@ -19,7 +40,7 @@ export type WarmupFormValues = {
   title: string;
   active: boolean;
   exerciseLevelId: string | null;
-  exerciseIds: string[];
+  exercises: WarmupExercisePrescription[];
   locationIds: string[];
   equipmentIds: string[];
   categoryTypeIds: string[];

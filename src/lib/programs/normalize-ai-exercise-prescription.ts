@@ -251,7 +251,8 @@ export function aiExerciseToProgramPayload(
         ? Math.ceil(ex.duration_minutes) * 60
         : null;
 
-  if (ex.phase === "warmup" && (durationSeconds == null || durationSeconds <= 0)) {
+  const hasSetsOrReps = (ex.sets != null && ex.sets > 0) || (ex.reps != null && ex.reps > 0);
+  if (ex.phase === "warmup" && (durationSeconds == null || durationSeconds <= 0) && !hasSetsOrReps) {
     durationSeconds = WARMUP_DURATION_SECONDS;
   }
 
@@ -261,18 +262,12 @@ export function aiExerciseToProgramPayload(
     duration_minutes: null,
   });
 
-  const sets =
-    withRounds.phase === "warmup"
-      ? null
-      : withRounds.sets != null && withRounds.sets > 0
-        ? Math.ceil(withRounds.sets)
-        : null;
-  const reps =
-    withRounds.phase === "warmup"
-      ? null
-      : withRounds.reps != null && withRounds.reps > 0
-        ? Math.ceil(withRounds.reps)
-        : null;
+  let sets = withRounds.sets != null && withRounds.sets > 0 ? Math.ceil(withRounds.sets) : null;
+  let reps = withRounds.reps != null && withRounds.reps > 0 ? Math.ceil(withRounds.reps) : null;
+  if (withRounds.phase === "warmup" && durationSeconds != null && durationSeconds > 0 && (sets == null || sets <= 1)) {
+    sets = null;
+    reps = null;
+  }
   const forNote: AiExerciseFields = {
     ...withRounds,
     duration_seconds: durationSeconds,

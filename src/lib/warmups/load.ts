@@ -1,7 +1,46 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { WorkoutWarmupTemplate } from "@/lib/warmups/types";
+import type { WarmupExercisePrescription, WorkoutWarmupTemplate } from "@/lib/warmups/types";
 
 type LinkRow = { warmup_id: string; sort_order: number };
+
+type WarmupExerciseLink = LinkRow & {
+  exercise_id: string;
+  duration_seconds: number | null;
+  duration_minutes: number | null;
+  sets: number | null;
+  reps: number | null;
+  rest_between_sets_seconds: number | null;
+  rest_between_sides_seconds: number | null;
+  rest_after_seconds: number | null;
+};
+
+function prescriptionsByWarmup(rows: WarmupExerciseLink[] | null): Map<string, WarmupExercisePrescription[]> {
+  const grouped = new Map<string, WarmupExerciseLink[]>();
+  for (const row of rows ?? []) {
+    if (!row.exercise_id) continue;
+    const list = grouped.get(row.warmup_id) ?? [];
+    list.push(row);
+    grouped.set(row.warmup_id, list);
+  }
+  const out = new Map<string, WarmupExercisePrescription[]>();
+  for (const [warmupId, list] of grouped) {
+    list.sort((a, b) => a.sort_order - b.sort_order);
+    out.set(
+      warmupId,
+      list.map((row) => ({
+        exerciseId: row.exercise_id,
+        durationSeconds: row.duration_seconds,
+        durationMinutes: row.duration_minutes,
+        sets: row.sets,
+        reps: row.reps,
+        restBetweenSetsSeconds: row.rest_between_sets_seconds,
+        restBetweenSidesSeconds: row.rest_between_sides_seconds,
+        restAfterSeconds: row.rest_after_seconds,
+      }))
+    );
+  }
+  return out;
+}
 
 function idsByWarmup(rows: LinkRow[] | null, idKey: string): Map<string, string[]> {
   const grouped = new Map<string, { id: string; sort_order: number }[]>();
@@ -53,7 +92,11 @@ export async function loadWorkoutWarmups(
     regionRes,
     partRes,
   ] = await Promise.all([
-    supabase.from("workout_warmup_exercises").select("warmup_id, exercise_id, sort_order"),
+    supabase
+      .from("workout_warmup_exercises")
+      .select(
+        "warmup_id, exercise_id, sort_order, duration_seconds, duration_minutes, sets, reps, rest_between_sets_seconds, rest_between_sides_seconds, rest_after_seconds"
+      ),
     supabase.from("workout_warmup_locations").select("warmup_id, location_id, sort_order"),
     supabase.from("workout_warmup_equipment").select("warmup_id, equipment_id, sort_order"),
     supabase.from("workout_warmup_category_type_links").select("warmup_id, exercise_category_type_id, sort_order"),
@@ -80,7 +123,10 @@ export async function loadWorkoutWarmups(
   ].find(Boolean);
   if (firstError) throw new Error(firstError.message);
 
-  const exerciseIds = idsByWarmup(exerciseRows.data as LinkRow[] | null, "exercise_id");
+  const exercisesByWarmup = prescriptionsByWarmup(exerciseRows.data as WarmupExerciseLink[] | null);
+  const exerciseIds = new Map(
+    [...exercisesByWarmup].map(([warmupId, exercises]) => [warmupId, exercises.map((exercise) => exercise.exerciseId)])
+  );
   const locationIds = idsByWarmup(locationRows.data as LinkRow[] | null, "location_id");
   const equipmentIds = idsByWarmup(equipmentRows.data as LinkRow[] | null, "equipment_id");
   const categoryIds = idsByWarmup(categoryRows.data as LinkRow[] | null, "exercise_category_type_id");
@@ -122,6 +168,7 @@ export async function loadWorkoutWarmups(
       bodyRegions: namesFor(regionIds.get(row.id), regionById),
       bodyParts: namesFor(partIds.get(row.id), partById),
       exerciseIds: exerciseIds.get(row.id) ?? [],
+      exercises: exercisesByWarmup.get(row.id) ?? [],
     };
   });
 }

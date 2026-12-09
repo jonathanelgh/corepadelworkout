@@ -46,16 +46,42 @@ function exercisesForWarmup(
   catalog: ExerciseCatalogEntry[]
 ): WorkoutProposalExercise[] {
   const byId = new Map(catalog.map((entry) => [entry.id, entry]));
-  return warmup.exerciseIds.flatMap((exerciseId) => {
-    const entry = byId.get(exerciseId);
+  const prescribed = warmup.exercises.length
+    ? warmup.exercises
+    : warmup.exerciseIds.map((exerciseId) => ({
+        exerciseId,
+        durationSeconds: null,
+        durationMinutes: null,
+        sets: null,
+        reps: null,
+        restBetweenSetsSeconds: null,
+        restBetweenSidesSeconds: null,
+        restAfterSeconds: null,
+      }));
+  return prescribed.flatMap((item) => {
+    const entry = byId.get(item.exerciseId);
     if (!entry) return [];
+    const hasDuration = (item.durationSeconds ?? 0) > 0 || (item.durationMinutes ?? 0) > 0;
+    const hasSetsOrReps = (item.sets ?? 0) > 0 || (item.reps ?? 0) > 0;
     return [
       {
         exercise_id: entry.id,
         title: entry.title,
         phase: "warmup" as const,
-        duration_seconds: WARMUP_DURATION_SECONDS,
-        rest_after_seconds: WARMUP_REST_AFTER_SECONDS,
+        ...(hasDuration && item.durationSeconds ? { duration_seconds: item.durationSeconds } : {}),
+        ...(hasDuration && item.durationMinutes ? { duration_minutes: item.durationMinutes } : {}),
+        ...(!hasDuration && !hasSetsOrReps ? { duration_seconds: WARMUP_DURATION_SECONDS } : {}),
+        ...(item.sets != null && item.sets > 0 ? { sets: item.sets } : {}),
+        ...(item.reps != null && item.reps > 0 ? { reps: item.reps } : {}),
+        ...(item.restBetweenSetsSeconds != null && item.restBetweenSetsSeconds > 0
+          ? { rest_between_sets_seconds: item.restBetweenSetsSeconds }
+          : {}),
+        ...(item.restBetweenSidesSeconds != null && item.restBetweenSidesSeconds > 0
+          ? { rest_between_sides_seconds: item.restBetweenSidesSeconds }
+          : {}),
+        rest_after_seconds: item.restAfterSeconds != null && item.restAfterSeconds > 0
+          ? item.restAfterSeconds
+          : WARMUP_REST_AFTER_SECONDS,
       },
     ];
   });

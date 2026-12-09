@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import type { WarmupFormValues } from "@/lib/warmups/types";
+import type { WarmupExercisePrescription, WarmupFormValues } from "@/lib/warmups/types";
 import { WarmupForm } from "../../warmup-form";
 import { loadWarmupFormOptions } from "../../load-form-options";
 
@@ -18,7 +18,13 @@ export default async function EditWarmupPage({ params }: { params: Promise<{ id:
 
   const [options, exercises, locations, equipment, categories, movements, regions, parts] = await Promise.all([
     loadWarmupFormOptions(supabase),
-    supabase.from("workout_warmup_exercises").select("exercise_id, sort_order").eq("warmup_id", id).order("sort_order"),
+    supabase
+      .from("workout_warmup_exercises")
+      .select(
+        "exercise_id, sort_order, duration_seconds, duration_minutes, sets, reps, rest_between_sets_seconds, rest_between_sides_seconds, rest_after_seconds"
+      )
+      .eq("warmup_id", id)
+      .order("sort_order"),
     supabase.from("workout_warmup_locations").select("location_id, sort_order").eq("warmup_id", id).order("sort_order"),
     supabase.from("workout_warmup_equipment").select("equipment_id, sort_order").eq("warmup_id", id).order("sort_order"),
     supabase
@@ -53,7 +59,20 @@ export default async function EditWarmupPage({ params }: { params: Promise<{ id:
     title: warmup.title,
     active: warmup.active,
     exerciseLevelId: warmup.exercise_level_id,
-    exerciseIds: ids(exercises.data, "exercise_id"),
+    exercises: [...(exercises.data ?? [])]
+      .sort((a, b) => Number(a.sort_order) - Number(b.sort_order))
+      .map(
+        (row): WarmupExercisePrescription => ({
+          exerciseId: row.exercise_id,
+          durationSeconds: row.duration_seconds,
+          durationMinutes: row.duration_minutes,
+          sets: row.sets,
+          reps: row.reps,
+          restBetweenSetsSeconds: row.rest_between_sets_seconds,
+          restBetweenSidesSeconds: row.rest_between_sides_seconds,
+          restAfterSeconds: row.rest_after_seconds,
+        })
+      ),
     locationIds: ids(locations.data, "location_id"),
     equipmentIds: ids(equipment.data, "equipment_id"),
     categoryTypeIds: ids(categories.data, "exercise_category_type_id"),

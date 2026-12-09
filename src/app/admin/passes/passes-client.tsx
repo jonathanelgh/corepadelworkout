@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, Loader2, Plus, QrCode, X } from "lucide-react";
+import { ADMIN_PRO_GRANT_MONTHS } from "@/lib/admin/manage-pro-subscription";
 import { PRO_PASS_BATCH_MAX, PRO_PASS_MONTHS, type ProPassRow, type ProPassStatus } from "@/lib/billing/pro-pass-types";
 import { createProPasses } from "./actions";
 
@@ -41,6 +42,7 @@ function CreatePassesModal({
   const titleId = useId();
   const [mounted, setMounted] = useState(false);
   const [count, setCount] = useState("6");
+  const [months, setMonths] = useState(String(PRO_PASS_MONTHS));
   const [neverExpires, setNeverExpires] = useState(true);
   const [expiryDate, setExpiryDate] = useState("");
   const [pending, setPending] = useState(false);
@@ -51,6 +53,7 @@ function CreatePassesModal({
   useEffect(() => {
     if (!open) return;
     setCount("6");
+    setMonths(String(PRO_PASS_MONTHS));
     setNeverExpires(true);
     setExpiryDate("");
     setError(null);
@@ -77,7 +80,7 @@ function CreatePassesModal({
     const expiresAt = neverExpires
       ? null
       : new Date(`${expiryDate}T23:59:59`).toISOString();
-    const result = await createProPasses({ count: Number(count), expiresAt });
+    const result = await createProPasses({ count: Number(count), months: Number(months), expiresAt });
     setPending(false);
     if ("error" in result) {
       setError(result.error);
@@ -120,8 +123,25 @@ function CreatePassesModal({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 px-5 py-4">
           <p className="text-sm text-gray-500">
-            Each pass is a one-time signup QR code for {PRO_PASS_MONTHS} months of Pro.
+            Each pass is a one-time signup QR code. The person who uses it gets Pro for the length you choose.
           </p>
+          <div>
+            <label htmlFor="pass-months" className="mb-1.5 block text-sm font-medium text-gray-700">
+              Pro length
+            </label>
+            <select
+              id="pass-months"
+              value={months}
+              onChange={(e) => setMonths(e.target.value)}
+              className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+            >
+              {ADMIN_PRO_GRANT_MONTHS.map((option) => (
+                <option key={option} value={option}>
+                  {option === 1 ? "1 month" : `${option} months`}
+                </option>
+              ))}
+            </select>
+          </div>
           <div>
             <label htmlFor="pass-count" className="mb-1.5 block text-sm font-medium text-gray-700">
               How many
@@ -214,7 +234,7 @@ export function PassesClient({ initialRows }: { initialRows: ProPassRow[] }) {
           <div>
             <h1 className="text-lg font-semibold text-gray-900">Pro passes</h1>
             <p className="mt-1 max-w-xl text-sm text-gray-500">
-              One-time QR codes. Scanning one creates an account and grants {PRO_PASS_MONTHS} months of Pro.
+              One-time QR codes. Scanning one creates an account and grants the Pro length chosen for that pass.
             </p>
           </div>
         </div>

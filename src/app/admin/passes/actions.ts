@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 import { getIsAdmin } from "@/utils/supabase/is-admin";
 import { createServiceClient } from "@/utils/supabase/service";
+import { ADMIN_PRO_GRANT_MONTHS, type AdminProGrantMonths } from "@/lib/admin/manage-pro-subscription";
 import {
   generateProPassCode,
   loadProPasses,
   PRO_PASS_BATCH_MAX,
-  PRO_PASS_MONTHS,
   type ProPassRow,
 } from "@/lib/billing/pro-passes";
 
@@ -24,6 +24,7 @@ async function requireAdmin() {
 
 export async function createProPasses(input: {
   count: number;
+  months: number;
   expiresAt: string | null;
 }): Promise<{ ok: true; rows: ProPassRow[] } | { error: string }> {
   const auth = await requireAdmin();
@@ -32,6 +33,10 @@ export async function createProPasses(input: {
   const count = Number(input.count);
   if (!Number.isInteger(count) || count < 1 || count > PRO_PASS_BATCH_MAX) {
     return { error: `Create between 1 and ${PRO_PASS_BATCH_MAX} passes.` };
+  }
+  const months = Number(input.months);
+  if (!ADMIN_PRO_GRANT_MONTHS.includes(months as AdminProGrantMonths)) {
+    return { error: "Choose 1, 3, 6, or 12 months of Pro." };
   }
 
   let expiresAt: string | null = null;
@@ -44,9 +49,9 @@ export async function createProPasses(input: {
 
   const service = createServiceClient();
   const inserts = Array.from({ length: count }, () => ({
-    code: generateProPassCode(),
-    name: "12 months of Pro",
-    months: PRO_PASS_MONTHS,
+    code: generateProPassCode(months),
+    name: months === 1 ? "1 month of Pro" : `${months} months of Pro`,
+    months,
     active: true,
     max_redemptions: 1,
     expires_at: expiresAt,
