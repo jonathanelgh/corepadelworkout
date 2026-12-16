@@ -57,15 +57,17 @@ export async function updateSession(request: NextRequest) {
   )
 
   // IMPORTANT: Avoid writing any logic between createServerClient and
-  // supabase.auth.getUser(). A simple mistake could make it very hard to debug
-  // issues with users being randomly logged out.
+  // supabase.auth.getUser()/getClaims(). A simple mistake could make it very
+  // hard to debug issues with users being randomly logged out.
 
   // Verify the session locally when the project uses an asymmetric signing key.
-  // getUser() asks the Auth server on every click.
+  // getUser() asks the Auth server on every click, so prefer getClaims for the
+  // common path and only verify with getUser() on routes that redirect based on
+  // auth (those same routes also call getUser() in server components).
   const { data: claimsData } = await supabase.auth.getClaims(undefined, {
     jwks: signing.keys.length > 0 ? signing : undefined,
   })
-  const userId = typeof claimsData?.claims.sub === "string" ? claimsData.claims.sub : null
+  let userId = typeof claimsData?.claims.sub === "string" ? claimsData.claims.sub : null
 
   function withSessionCookies(res: NextResponse) {
     supabaseResponse.cookies.getAll().forEach(({ name, value }) => {
@@ -90,6 +92,18 @@ export async function updateSession(request: NextRequest) {
 
   const affiliateHop = redirectForAffiliateParam(request)
   if (affiliateHop) return withSessionCookies(affiliateHop)
+
+  // Align with server layouts that use getUser(). A stale JWT that still passes
+  // getClaims would otherwise bounce /login?next=/affiliate ↔ /affiliate forever.
+  if (
+    userId &&
+    (isAdminRoute || isAffiliateRoute || isLoginRoute || isSignupRoute)
+  ) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    userId = user?.id ?? null
+  }
 
   if (isAdminRoute && !userId) {
     const url = request.nextUrl.clone()
@@ -152,7 +166,13 @@ export async function updateSession(request: NextRequest) {
 
     const next = request.nextUrl.searchParams.get("next")
     const safeNext =
-      next && next.startsWith("/") && !next.startsWith("//") ? next : null
+      next &&
+      next.startsWith("/") &&
+      !next.startsWith("//") &&
+      next !== "/affiliate" &&
+      !next.startsWith("/affiliate/")
+        ? next
+        : null
 
     const onboarded = Boolean(profile?.onboarding_completed_at)
     const hasPro = onboarded ? await getHasActivePro(supabase, userId) : false
