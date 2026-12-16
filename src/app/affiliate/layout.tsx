@@ -10,7 +10,9 @@ export default async function AffiliateLayout({ children }: { children: React.Re
   const dashboard = await loadRequestAffiliateDashboard();
   if (!dashboard) {
     const user = await getRequestUser();
-    if (!user) redirect("/login?next=/affiliate");
+    // Middleware already sends anonymous users to /login. Avoid bouncing a
+    // half-valid session back to /login?next=/affiliate (redirect loop).
+    if (!user) redirect("/login");
     redirect("/member");
   }
 
