@@ -919,8 +919,15 @@ export function ActiveWorkoutPlayer({
       ) : (
         <div className="relative flex min-h-0 flex-1 flex-col bg-black">
           <div className="absolute inset-0 z-0 bg-zinc-900">
-            <ExerciseVideoFrame className="w-full h-full object-cover [&>video]:object-cover!">
+            <ExerciseVideoFrame
+              className={
+                inTimedPreview
+                  ? "aspect-auto! h-[min(100vw,46dvh)] max-h-[46dvh] sm:mx-auto sm:aspect-square! sm:h-auto sm:max-h-none sm:max-w-xl"
+                  : "h-full w-full object-cover [&>video]:object-cover!"
+              }
+            >
               <WorkoutVideo
+                key={current?.playbackKey ?? displayVideoUrl ?? "none"}
                 url={displayVideoUrl}
                 playing={!workoutFinished && (inPrep || inTimedPreview || isRunning)}
                 onReady={() => setVideoReady(true)}
@@ -1025,11 +1032,15 @@ export function ActiveWorkoutPlayer({
             </ExerciseVideoFrame>
           </div>
           
-          <div className="relative z-10 flex flex-col flex-1 h-full pt-4 pb-48 overflow-y-auto pointer-events-none justify-end">
+          <div
+            className={`relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto pointer-events-none justify-end pb-48 ${
+              inTimedPreview ? "pt-[min(46dvh,24rem)]" : "h-full pt-4"
+            }`}
+          >
             {/* We keep this scrolling container for any notes or inputs that need interaction */}
-            <div className="pointer-events-auto flex flex-col justify-end min-h-full pb-8">
+            <div className={`pointer-events-auto flex flex-col justify-end pb-8 ${inTimedPreview ? "" : "min-h-full"}`}>
             {inTimedPreview && current && (
-              <div className="relative z-20 mx-auto mb-4 flex w-full max-w-lg flex-col items-center rounded-3xl border border-white/15 bg-black/80 px-6 py-6 text-center shadow-2xl backdrop-blur-xl md:py-8">
+              <div className="relative z-20 mx-auto mb-4 flex max-h-[42dvh] w-full max-w-lg flex-col items-center overflow-y-auto rounded-3xl border border-white/15 bg-black/80 px-6 py-6 text-center shadow-2xl backdrop-blur-xl md:py-8">
               <p className="text-sm font-bold tracking-widest text-[#ccff00] uppercase mb-1">
                 {resumeEntry ? "Continue workout" : "Up next"}
               </p>

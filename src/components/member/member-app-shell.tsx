@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -94,7 +94,17 @@ function MemberAppShellView({
   const [tab, setTab] = useState<MemberTab>(initialTab);
   const previousTabRef = useRef<MemberTab>(initialTab === "custom" ? "home" : initialTab);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isAffiliate, setIsAffiliate] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    const supabase = createClient();
+    void supabase
+      .from("affiliates")
+      .select("id")
+      .maybeSingle()
+      .then(({ data }) => setIsAffiliate(Boolean(data)));
+  }, []);
 
   const displayName = profile?.full_name?.trim() || userEmail?.split("@")[0] || "Member";
   const firstName = memberFirstName(profile?.full_name, userEmail);
@@ -245,7 +255,15 @@ function MemberAppShellView({
             </Link>
           </nav>
 
-          <div className={`relative shrink-0 ${isCoachTab || mobileFormBar ? "max-md:hidden" : ""}`}>
+          <div className={`relative flex shrink-0 items-center gap-2 ${isCoachTab || mobileFormBar ? "max-md:hidden" : ""}`}>
+            {isAffiliate ? (
+              <Link
+                href="/affiliate"
+                className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 shadow-sm hover:border-zinc-300"
+              >
+                Affiliate
+              </Link>
+            ) : null}
             <button
               type="button"
               onClick={() => setMenuOpen((o) => !o)}

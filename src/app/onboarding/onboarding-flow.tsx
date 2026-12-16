@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Activity,
@@ -160,9 +161,11 @@ function displayClassName(extra = "") {
 export function OnboardingFlow({
   initialName,
   initialEmail,
+  isAffiliate = false,
 }: {
   initialName: string;
   initialEmail: string;
+  isAffiliate?: boolean;
 }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -280,7 +283,7 @@ export function OnboardingFlow({
       `}</style>
 
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col pb-32 sm:max-w-2xl">
-        <div className="mb-6">
+        <div className="mb-6 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={handleBack}
@@ -290,6 +293,14 @@ export function OnboardingFlow({
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
+          {isAffiliate ? (
+            <Link
+              href="/affiliate"
+              className="rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-100"
+            >
+              Affiliate
+            </Link>
+          ) : null}
         </div>
 
         <div className="onboarding-animate flex flex-1 flex-col" key={step}>

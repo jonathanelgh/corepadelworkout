@@ -34,9 +34,7 @@ export default async function SubscribePage({
     redirect(`/signup?next=${encodeURIComponent("/subscribe")}`);
   }
 
-  if (await userHasAffiliateAccount(supabase, user.id)) {
-    redirect("/affiliate");
-  }
+  const isAffiliate = await userHasAffiliateAccount(supabase, user.id);
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -64,9 +62,19 @@ export default async function SubscribePage({
   return (
     <div className="min-h-dvh bg-zinc-50 text-zinc-900">
       <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 py-8">
-        <Link href="/" className="inline-flex">
-          <BrandWordmark />
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/" className="inline-flex">
+            <BrandWordmark />
+          </Link>
+          {isAffiliate ? (
+            <Link
+              href="/affiliate"
+              className="rounded-full border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-white"
+            >
+              Affiliate
+            </Link>
+          ) : null}
+        </div>
 
         <main className="flex flex-1 flex-col justify-center py-10">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Pro membership</p>

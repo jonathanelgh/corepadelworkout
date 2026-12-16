@@ -70,7 +70,7 @@ function TrialTerms({ className = "" }: { className?: string }) {
 
 function WorkoutFrame({ preview }: { preview: WorkoutPreview }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(true);
 
   function syncSound() {
     const video = videoRef.current;
@@ -89,12 +89,13 @@ function WorkoutFrame({ preview }: { preview: WorkoutPreview }) {
 
   return (
     <figure className="overflow-hidden rounded-3xl border border-white/10 bg-black shadow-2xl">
-      <div className="relative">
+      <div className="relative overflow-hidden">
         <video
           ref={videoRef}
-          className="aspect-video w-full bg-black object-cover"
+          className="aspect-video w-full origin-center scale-110 bg-black object-cover"
           poster={preview.posterUrl}
           controls
+          muted
           playsInline
           preload="metadata"
           onVolumeChange={syncSound}
@@ -211,9 +212,13 @@ export function MarketingHomePage({
           <div className="hidden items-center gap-3 md:flex">
             <Link
               href={signedIn ? "/member" : "/login"}
-              className={`text-sm font-medium transition-colors ${navLinkClass}`}
+              className={`inline-flex items-center justify-center rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                isScrolled
+                  ? "border-black/15 text-black hover:bg-black/5"
+                  : "border-white/40 text-white hover:bg-white/10"
+              }`}
             >
-              {signedIn ? "Go to app" : "Log in"}
+              {signedIn ? "My account" : "Log in"}
             </Link>
             <TrialButton placement="header" />
           </div>
@@ -260,8 +265,12 @@ export function MarketingHomePage({
           <a href="#pricing" onClick={() => setIsMobileMenuOpen(false)}>
             Pricing
           </a>
-          <Link href={signedIn ? "/member" : "/login"} onClick={() => setIsMobileMenuOpen(false)}>
-            {signedIn ? "Go to app" : "Log in"}
+          <Link
+            href={signedIn ? "/member" : "/login"}
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="inline-flex items-center justify-center rounded-full bg-black px-4 py-2.5 text-center text-base font-semibold text-white"
+          >
+            {signedIn ? "My account" : "Log in"}
           </Link>
         </div>
       </div>
@@ -397,7 +406,7 @@ export function MarketingHomePage({
           </div>
 
           <img
-            src="/ai-coach-plan.webp"
+            src="/ai-coach-built-around-you.webp"
             alt="Build your plan by choosing a training goal and where you train. An example week includes lower-body strength, lateral movement, and acceleration and braking."
             className="h-auto w-full rounded-3xl"
           />

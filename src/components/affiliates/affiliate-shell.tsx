@@ -44,8 +44,14 @@ export function AffiliateShell({
               Affiliate
             </span>
           </Link>
-          <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-3 text-sm">
             <span className="hidden text-zinc-300 sm:inline">{name}</span>
+            <Link
+              href="/member"
+              className="rounded-full border border-white/20 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/10"
+            >
+              My account
+            </Link>
             <button
               type="button"
               onClick={signOut}

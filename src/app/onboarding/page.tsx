@@ -16,9 +16,7 @@ export default async function OnboardingPage() {
     redirect("/signup");
   }
 
-  if (await userHasAffiliateAccount(supabase, user.id)) {
-    redirect("/affiliate");
-  }
+  const isAffiliate = await userHasAffiliateAccount(supabase, user.id);
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -38,6 +36,10 @@ export default async function OnboardingPage() {
   const initialName = profile?.full_name?.trim() || metaName;
 
   return (
-    <OnboardingFlow initialName={initialName} initialEmail={user.email ?? ""} />
+    <OnboardingFlow
+      initialName={initialName}
+      initialEmail={user.email ?? ""}
+      isAffiliate={isAffiliate}
+    />
   );
 }
