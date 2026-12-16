@@ -99,11 +99,23 @@ function MemberAppShellView({
 
   useEffect(() => {
     const supabase = createClient();
-    void supabase
-      .from("affiliates")
-      .select("id")
-      .maybeSingle()
-      .then(({ data }) => setIsAffiliate(Boolean(data)));
+    void (async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        setIsAffiliate(false);
+        return;
+      }
+      // Filter by user id — admins' RLS can return every affiliate row, which
+      // makes maybeSingle() fail and hides the Affiliate button.
+      const { data } = await supabase
+        .from("affiliates")
+        .select("id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      setIsAffiliate(Boolean(data));
+    })();
   }, []);
 
   const displayName = profile?.full_name?.trim() || userEmail?.split("@")[0] || "Member";
@@ -160,8 +172,8 @@ function MemberAppShellView({
         isCoachTab ? "max-md:h-dvh max-md:overflow-hidden" : ""
       }`}
     >
-      <header className="sticky top-0 z-40 shrink-0 border-b border-zinc-200/80 bg-white/90 backdrop-blur-md">
-        <div className="relative mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-4 px-6 md:px-12">
+      <header className="sticky top-0 z-40 shrink-0 overflow-visible border-b border-zinc-200/80 bg-white/90 backdrop-blur-md">
+        <div className="relative mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-4 overflow-visible px-6 md:px-12">
           {mobileFormBar?.mode === "overview" ? (
             <div className="grid w-full grid-cols-[2.5rem_1fr_2.5rem] items-center md:hidden">
               <button
@@ -255,7 +267,7 @@ function MemberAppShellView({
             </Link>
           </nav>
 
-          <div className={`relative flex shrink-0 items-center gap-2 ${isCoachTab || mobileFormBar ? "max-md:hidden" : ""}`}>
+          <div className={`flex shrink-0 items-center gap-2 ${isCoachTab || mobileFormBar ? "max-md:hidden" : ""}`}>
             {isAffiliate ? (
               <Link
                 href="/affiliate"
@@ -264,78 +276,80 @@ function MemberAppShellView({
                 Affiliate
               </Link>
             ) : null}
-            <button
-              type="button"
-              onClick={() => setMenuOpen((o) => !o)}
-              className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1 pl-1 pr-2.5 shadow-sm transition hover:border-zinc-300"
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-            >
-              {uploaded ? (
-                <img src={uploaded} alt="" className="h-8 w-8 rounded-full object-cover" width={32} height={32} />
-              ) : (
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white">
-                  {displayName.slice(0, 1).toUpperCase()}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((o) => !o)}
+                className="flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1 pl-1 pr-2.5 shadow-sm transition hover:border-zinc-300"
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+              >
+                {uploaded ? (
+                  <img src={uploaded} alt="" className="h-8 w-8 rounded-full object-cover" width={32} height={32} />
+                ) : (
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white">
+                    {displayName.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span className="hidden max-w-[120px] truncate text-sm font-medium text-zinc-800 sm:inline">
+                  {displayName}
                 </span>
-              )}
-              <span className="hidden max-w-[120px] truncate text-sm font-medium text-zinc-800 sm:inline">
-                {displayName}
-              </span>
-            </button>
+              </button>
 
-            {menuOpen && (
-              <>
-                <button
-                  type="button"
-                  className="fixed inset-0 z-10 cursor-default bg-transparent"
-                  aria-label="Close menu"
-                  onClick={() => setMenuOpen(false)}
-                />
-                <div
-                  className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-zinc-200 bg-white py-1 shadow-lg"
-                  role="menu"
-                >
-                  <div className="border-b border-zinc-100 px-4 py-3">
-                    <p className="truncate text-sm font-semibold text-zinc-900">{displayName}</p>
-                    {userEmail && <p className="truncate text-xs text-zinc-500">{userEmail}</p>}
-                  </div>
-                  <div className="md:hidden py-1">
-                    <Link
-                      href="/blog"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50"
-                    >
-                      <BookOpen className="h-4 w-4" />
-                      Blog
-                    </Link>
-                  </div>
-                  {!isHub && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        selectTab("profile");
-                      }}
-                      className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50"
-                      role="menuitem"
-                    >
-                      <User className="h-4 w-4" />
-                      Profile
-                    </button>
-                  )}
+              {menuOpen && (
+                <>
                   <button
                     type="button"
-                    disabled={signingOut}
-                    onClick={() => void signOut()}
-                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
-                    role="menuitem"
+                    className="fixed inset-0 z-10 cursor-default bg-transparent"
+                    aria-label="Close menu"
+                    onClick={() => setMenuOpen(false)}
+                  />
+                  <div
+                    className="absolute top-full right-0 z-20 mt-2 w-56 rounded-xl border border-zinc-200 bg-white py-1 shadow-lg"
+                    role="menu"
                   >
-                    <LogOut className="h-4 w-4" />
-                    {signingOut ? "Signing out…" : "Sign out"}
-                  </button>
-                </div>
-              </>
-            )}
+                    <div className="border-b border-zinc-100 px-4 py-3">
+                      <p className="truncate text-sm font-semibold text-zinc-900">{displayName}</p>
+                      {userEmail && <p className="truncate text-xs text-zinc-500">{userEmail}</p>}
+                    </div>
+                    <div className="py-1 md:hidden">
+                      <Link
+                        href="/blog"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-50"
+                      >
+                        <BookOpen className="h-4 w-4" />
+                        Blog
+                      </Link>
+                    </div>
+                    {!isHub && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          selectTab("profile");
+                        }}
+                        className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50"
+                        role="menuitem"
+                      >
+                        <User className="h-4 w-4" />
+                        Profile
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={signingOut}
+                      onClick={() => void signOut()}
+                      className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      role="menuitem"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      {signingOut ? "Signing out…" : "Sign out"}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </header>
