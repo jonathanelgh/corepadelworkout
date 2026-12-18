@@ -87,6 +87,19 @@ function exercisesForWarmup(
   });
 }
 
+/** Keep admin warm-up exercises available even when the session catalog is location or level filtered. */
+export function withWarmupCatalogEntries(
+  catalog: ExerciseCatalogEntry[],
+  source: ExerciseCatalogEntry[],
+  warmups: WorkoutWarmupTemplate[]
+): ExerciseCatalogEntry[] {
+  if (warmups.length === 0) return catalog;
+  const present = new Set(catalog.map((entry) => entry.id));
+  const needed = new Set(warmups.flatMap((warmup) => warmup.exerciseIds));
+  const extras = source.filter((entry) => needed.has(entry.id) && !present.has(entry.id));
+  return extras.length > 0 ? [...catalog, ...extras] : catalog;
+}
+
 export function applyLibraryWarmup(
   exercises: WorkoutProposalExercise[],
   catalog: ExerciseCatalogEntry[],
@@ -104,7 +117,9 @@ export function applyLibraryWarmup(
     .map((exercise) => catalog.find((entry) => entry.id === exercise.exercise_id))
     .filter((entry): entry is ExerciseCatalogEntry => Boolean(entry));
 
-  let chosen = requested;
+  const requestedMatchesLocation =
+    requested != null && scoreWarmup(requested, mains, options?.locationSlug) >= 0;
+  let chosen = requestedMatchesLocation ? requested : undefined;
   let warning: string | undefined;
   if (options?.warmupId && !requested) {
     warning = "The chosen warm-up was not available, so the closest labeled warm-up was used.";

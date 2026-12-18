@@ -23,6 +23,7 @@ import {
   type ProgramCatalogRow,
 } from "@/lib/programs/programs-catalog";
 import { formatExerciseCatalogForPrompt, loadProgramAiContext, type ExerciseCatalogEntry } from "@/lib/programs/exercise-catalog";
+import { withWarmupCatalogEntries } from "@/lib/warmups/apply";
 import { formatWarmupLibraryForPrompt, loadWorkoutWarmups } from "@/lib/warmups/load";
 import { filterCatalogByTrainingLevel } from "@/lib/programs/exercise-level-eligibility";
 import { parseTrainingLevelFromBrief } from "@/lib/programs/program-prescription-rules";
@@ -287,14 +288,13 @@ export async function sendAiCoachMessage(input: {
         : publishedExercises,
       levelCap
     );
+    const structureCatalog = withWarmupCatalogEntries(generationExercises, publishedExercises, warmups);
 
     const catalogById = new Map(generationExercises.map((e) => [e.id, e.title]));
     const bothSidesByExerciseId = new Map(
       generationExercises.map((e) => [e.id, e.bothSides])
     );
-    const exerciseCatalogById = new Map(
-      generationExercises.map((e) => [e.id, e])
-    );
+    const exerciseCatalogById = new Map(structureCatalog.map((e) => [e.id, e]));
     const exerciseCatalog = [formatExerciseCatalogForPrompt(generationExercises), formatWarmupLibraryForPrompt(warmups)]
       .filter(Boolean)
       .join("\n\n");
@@ -420,7 +420,7 @@ export async function sendAiCoachMessage(input: {
         // Fill rests/RPE defaults before validating so missing rpe does not force a full AI regen.
         const enforced = ensureWorkoutProposalStructure(
           rawProposal,
-          generationExercises,
+          structureCatalog,
           {
             ...enforcementOptions,
             targetMinutes: consultation.minutes ?? null,
@@ -521,7 +521,7 @@ export async function sendAiCoachMessage(input: {
       // Enforce rests/RPE defaults first — missing rpe used to trigger multi-week AI regenerations.
       const enforced = ensureProgramProposalStructure(
         rawProgramArgs,
-        generationExercises,
+        structureCatalog,
         {
           ...enforcementOptions,
           targetMinutes:

@@ -192,7 +192,7 @@ export function formatWarmupLibraryForPrompt(warmups: WorkoutWarmupTemplate[]): 
   });
   return [
     "## Warm-up library",
-    "Choose the one warm-up whose labels best match this session. Set warmup_id to its UUID. Do not invent a separate warm-up exercise list when you set warmup_id. The app inserts that warm-up.",
+    "Set warmup_id only when that warm-up's locations include this session. Then omit warmup-phase exercises and still include every main and cooldown exercise. The app inserts that warm-up with its saved sets, reps, and times. If none match the location, leave warmup_id empty and write the warmup yourself.",
     ...lines,
   ].join("\n");
 }

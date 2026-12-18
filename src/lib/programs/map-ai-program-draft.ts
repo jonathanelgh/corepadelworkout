@@ -162,17 +162,18 @@ export function mapGeminiDraftToForm(
       const seenInSession = new Set<string>();
 
       for (const ex of sess.exercises) {
-        if (!catalogIds.has(ex.exercise_id)) {
+        const keepWarmup = ex.phase === "warmup";
+        if (!keepWarmup && !catalogIds.has(ex.exercise_id)) {
           warnings.push(`Removed unknown exercise ID in "${sess.name}".`);
           continue;
         }
-        if (!allowedAtLocation.has(ex.exercise_id)) {
+        if (!keepWarmup && !allowedAtLocation.has(ex.exercise_id)) {
           warnings.push(`Removed "${ex.exercise_id}" from "${sess.name}" — wrong location for ${loc.name}.`);
           continue;
         }
         const catalogEntry = ctx.exercises.find((e) => e.id === ex.exercise_id);
         const levelCap = scheduleHints?.trainingLevel ?? "beginner";
-        if (catalogEntry && !exerciseEligibleForTrainingLevel(catalogEntry, levelCap)) {
+        if (!keepWarmup && catalogEntry && !exerciseEligibleForTrainingLevel(catalogEntry, levelCap)) {
           warnings.push(
             `Removed "${catalogEntry.title}" from "${sess.name}" — not eligible for ${levelCap} exercise level.`
           );

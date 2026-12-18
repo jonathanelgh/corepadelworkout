@@ -18,7 +18,7 @@ import {
   type ProgramCatalogRow,
 } from "@/lib/programs/programs-catalog";
 import { formatExerciseCatalogForPrompt, loadProgramAiContext } from "@/lib/programs/exercise-catalog";
-import { applyWarmupsToProgram } from "@/lib/warmups/apply";
+import { withWarmupCatalogEntries } from "@/lib/warmups/apply";
 import { formatWarmupLibraryForPrompt, loadWorkoutWarmups } from "@/lib/warmups/load";
 import type { SwapExerciseOption } from "@/lib/programs/swap-exercises";
 import { filterCatalogByTrainingLevel } from "@/lib/programs/exercise-level-eligibility";
@@ -48,7 +48,11 @@ import {
   type ConsultationLocationOption,
   type ConsultationPrompt,
 } from "@/lib/programs/coach-consultation";
-import { ensureWorkoutProposalStructure, resolveSessionEnforcementOptions } from "@/lib/programs/ensure-session-structure";
+import {
+  ensureProgramProposalStructure,
+  ensureWorkoutProposalStructure,
+  resolveSessionEnforcementOptions,
+} from "@/lib/programs/ensure-session-structure";
 import { saveAiWorkoutProgram } from "@/lib/programs/save-ai-workout";
 import { saveAiProgram } from "@/lib/programs/save-ai-program";
 import { fetchProgramSessionsForProgram } from "@/lib/programs/program-sessions";
@@ -263,6 +267,7 @@ export async function sendMemberCoachMessage(input: {
         : publishedExercises,
       levelCap
     );
+    const structureCatalog = withWarmupCatalogEntries(generationExercises, publishedExercises, warmups);
 
     const catalogById = new Map(generationExercises.map((e) => [e.id, e.title]));
     const bothSidesByExerciseId = new Map(
@@ -402,7 +407,7 @@ export async function sendMemberCoachMessage(input: {
     if (result.name === "generate_workout") {
       const { proposal } = ensureWorkoutProposalStructure(
         result.args,
-        generationExercises,
+        structureCatalog,
         {
           ...enforcementOptions,
           targetMinutes: consultation.minutes ?? null,
@@ -416,10 +421,20 @@ export async function sendMemberCoachMessage(input: {
     }
 
     if (result.name === "generate_program") {
-      const withWarmups = applyWarmupsToProgram(result.args, generationExercises, warmups);
+      const located = {
+        ...result.args,
+        location_slug:
+          consultation.locationSlug && isValidLocationSlug(consultation.locationSlug)
+            ? consultation.locationSlug
+            : result.args.location_slug,
+      };
+      const { proposal } = ensureProgramProposalStructure(located, structureCatalog, {
+        ...enforcementOptions,
+        targetMinutes: consultation.minutes ?? located.minutes_per_session ?? null,
+      });
       return {
         type: "program_proposal",
-        proposal: withWarmups.proposal,
+        proposal,
         locationSlug: consultation.locationSlug,
       };
     }

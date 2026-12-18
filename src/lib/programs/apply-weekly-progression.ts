@@ -1,6 +1,5 @@
 import type { OnboardingLevel } from "@/lib/member/onboarding";
 import { parseSessionPhase, type SessionPhase } from "@/lib/programs/session-phase";
-import { WARMUP_DURATION_SECONDS } from "@/lib/programs/warmup-prescription";
 
 export type ProgressableExercise = {
   phase?: SessionPhase | string;
@@ -203,13 +202,7 @@ export function applyWeeklyProgressionToExercise<T extends ProgressableExercise>
   const level: OnboardingLevel = options?.trainingLevel ?? "beginner";
 
   if (phase === "warmup") {
-    return {
-      ...ex,
-      duration_seconds: WARMUP_DURATION_SECONDS,
-      duration_minutes: null,
-      sets: null,
-      reps: null,
-    };
+    return ex;
   }
 
   // Cool-down: no progressive overload — keep week-1 prescription.

@@ -32,8 +32,9 @@ Rules for fields:
 - Match exercise difficulty to athlete level. The catalog you receive is already filtered — do not use exercise IDs outside it.
 
 ### Warm-up library
-- When a warm-up library is included, set \`warmup_id\` to the library warm-up whose labels (location, level, movement, body region, category, gear) best match the session.
-- Do not also build a custom warm-up exercise list when \`warmup_id\` is set. The app inserts that warm-up.
+- When a warm-up library is included, set \`warmup_id\` only if that warm-up's locations include this session. Pick the best label match (level, movement, body region, category, gear).
+- When \`warmup_id\` is set, omit warmup-phase exercises and still return the full main block and cooldown. The app inserts that warm-up with its saved sets, reps, and times.
+- If no library warm-up matches the session location, leave \`warmup_id\` empty and write the warmup exercises yourself.
 
 ### Session shape
 - Every exercise must have a \`phase\`.

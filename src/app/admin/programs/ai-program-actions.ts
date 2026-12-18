@@ -4,6 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { getIsAdmin } from "@/utils/supabase/is-admin";
 import { loadAiPrompt } from "@/lib/programs/ai-prompts";
 import { loadProgramAiContext } from "@/lib/programs/exercise-catalog";
+import { withWarmupCatalogEntries } from "@/lib/warmups/apply";
 import { loadWorkoutWarmups } from "@/lib/warmups/load";
 import {
   buildAdminAiAthleteContext,
@@ -75,19 +76,18 @@ export async function generateAiProgram(input: AiProgramGenerateRequest): Promis
       userContextBlock,
       warmups,
     });
-    const levelCatalog = filterCatalogByTrainingLevel(
-      ctx.exercises.filter((e) => e.status === "published"),
-      levelCap
-    );
+    const publishedExercises = ctx.exercises.filter((e) => e.status === "published");
+    const levelCatalog = filterCatalogByTrainingLevel(publishedExercises, levelCap);
+    const structureCatalog = withWarmupCatalogEntries(levelCatalog, publishedExercises, warmups);
     const { draft: rotationDraft, warnings: rotationWarnings } = ensureGeminiDraftRotation(
       geminiDraft,
-      levelCatalog,
+      structureCatalog,
       ctx.locations,
       { trainingLevel: levelCap }
     );
     const { draft: structuredDraft, warnings: structureWarnings } = ensureGeminiDraftStructure(
       rotationDraft,
-      levelCatalog,
+      structureCatalog,
       { ...enforcementOptions, warmups }
     );
     const catalogIds = new Set(levelCatalog.map((e) => e.id));

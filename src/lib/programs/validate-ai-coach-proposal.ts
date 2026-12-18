@@ -41,6 +41,7 @@ function validateSessionDurationFit(
   if (!Number.isFinite(targetMinutes) || targetMinutes < 8) return errors;
 
   const estimated = estimateWorkoutMinutes(exercises);
+  const withoutWarmup = estimateWorkoutMinutes(exercises.filter((ex) => ex.phase !== "warmup"));
   const { minOk, maxOk } = sessionDurationBounds(targetMinutes);
   const minMains = minMainExercisesForTargetMinutes(targetMinutes);
   const mains = countMainExercises(exercises);
@@ -49,9 +50,9 @@ function validateSessionDurationFit(
     errors.push({
       message: `${label} is too short: estimated ~${estimated} min vs target ~${targetMinutes} min (need ≥${minOk}). Add more main-block work (extra exercises and/or more sets) so total work+rest fills the session. Do not pad only with warm-up/cool-down.`,
     });
-  } else if (estimated > maxOk) {
+  } else if (withoutWarmup > maxOk) {
     errors.push({
-      message: `${label} is too long: estimated ~${estimated} min vs target ~${targetMinutes} min (keep ≤${maxOk}). Trim volume or rest so it fits.`,
+      message: `${label} main block is too long: about ${withoutWarmup} min after the warm-up, versus a ~${targetMinutes} min target (keep that work ≤${maxOk}). The warm-up may run past the target. Trim main-block volume or rest.`,
     });
   }
 

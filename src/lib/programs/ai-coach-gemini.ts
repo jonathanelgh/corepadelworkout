@@ -741,7 +741,7 @@ export async function chatWithAiCoach(params: {
     const toolName = params.forcedTool ?? "generate_program";
     const retryMessages = [
       `Call ${toolName} now with a complete payload. Copy every exercise_id exactly from catalog UUIDs in square brackets. Include title, description, and exercises with phase, rest_after_seconds (between exercises), rest_between_sets_seconds for sets×reps with sets >= 2 plus a matching note cue (\"Rest N sec between sets\" or both_sides after-both-sides), and rest_between_sets_seconds when using timed sets (duration + sets >= 2). Set rpe only when effort must be athlete-regulated.`,
-      `Your previous response was empty or incomplete. Call ${toolName} again with a compact payload. For programs: return ALL sessions for ALL weeks (duration_weeks × sessions_per_week). Each session needs warmup/main/cooldown phases (do not hard-code exact counts), and it must include required technical fields.`,
+      `Your previous response was empty or incomplete. Call ${toolName} again with a compact payload. For programs: return ALL sessions for ALL weeks (duration_weeks × sessions_per_week). Each session needs a main block and cooldown. Set warmup_id and omit warmup-phase exercises only when a library warm-up matches the session location. Otherwise write the warmup yourself. Include the required technical fields.`,
       `Final attempt: call ${toolName} only — no prose. Use fewer exercises per session if needed, but return a valid complete tool call.`,
     ];
 

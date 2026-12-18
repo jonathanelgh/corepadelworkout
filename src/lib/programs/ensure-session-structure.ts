@@ -297,6 +297,9 @@ export function ensureSessionExerciseStructure(
       );
       return false;
     }
+    // Library warm-ups are chosen by an admin. Keep them even when the athlete level
+    // would hide those exercises from the main-block catalog.
+    if (ex.phase === "warmup") return true;
     if (exerciseEligibleForTrainingLevel(entry, level)) return true;
     warnings.push(
       sessionLabel
